@@ -133,7 +133,10 @@ bad cases、3 个 trace HTML、replay JSON）。trace 为自研本地 JSONL + HT
 
 - **自研 agent_runtime 而非 LangGraph**：工具注册、decide–act 循环、verifier 都在自己手里，
   行为可测、依赖可控，核心链路不依赖黑盒框架。
-- **租户只从 JWT 推导**：请求体禁止传 `tenant_id`，结构上杜绝越权传参。
+- **租户只从 JWT 身份推导，JWT 不含 `tenant_id`**：token payload 只有 `sub`/`exp`；服务端解码后
+  查 `users` 表取 `user.tenant_id`，经 `get_current_tenant` 注入（缺失 503 fail-closed）。
+  请求体/query 传 `tenant_id` → 422；工具 schema 只有 `question`，租户由服务端闭包注入；
+  Chroma 查询强制带 `tenant_id`。租户以数据库为准，变更即时生效，结构上杜绝越权。
 - **引用必须可校验**：答案引用编号超出召回范围即判非法，资料不足走拒答路径，不编造。
 - **改写/rerank 都是环境变量开关**（`QUERY_REWRITE` / `RERANK`），方便消融对比和按场景取舍。
 - **LLM 调用全量记账**：每次调用写 JSONL 成本日志（不记 key、不记 prompt），
